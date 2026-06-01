@@ -1,0 +1,27 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# --- Secrets ---
+.env
+
+# --- Data & artifacts (never commit — rebuilt from download_data.py) ---
+data/*
+!data/.gitkeep
+outputs/*
+!outputs/.gitkeep
+
+# Embedding caches / indexes that may land at the repo root
+*.faiss
+*.index
+.cache/
+
+# --- OS ---
+.DS_Store
+Thumbs.db

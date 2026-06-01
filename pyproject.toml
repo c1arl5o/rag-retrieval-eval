@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rag-retrieval-eval"
+version = "0.1.0"
+description = "Comparative evaluation of RAG retrieval strategies on MultiHop-RAG (bachelor thesis)"
+requires-python = ">=3.11,<3.13"
+
+# Version caps are placed where the API is known to churn (ragas above all).
+# These are FLOORS for a first install; the exact pin lives in the lockfile.
+# After a working install run `uv lock` (or `pip freeze > requirements.lock`)
+# and commit it — that file, not this one, is the reproducibility record.
+dependencies = [
+    "sentence-transformers>=3.0",   # embeddings + cross-encoder (local, MPS)
+    "faiss-cpu>=1.8",               # dense index (exact flat search; corpus is tiny)
+    "rank-bm25>=0.2.2",             # sparse retrieval
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyyaml>=6.0",                  # config/config.yaml
+    "python-dotenv>=1.0",           # load .env
+    "tqdm>=4.66",
+    "datasets>=2.19",               # MultiHop-RAG download from HF Hub
+    "matplotlib>=3.8",              # figures
+    "ragas>=0.2,<0.3",              # CHURN-PRONE: write code against the PINNED version's docs
+    "openai>=1.40",                 # Azure OpenAI client
+    "langchain-openai>=0.2",        # RAGAS <-> Azure wiring
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["rag_eval"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
