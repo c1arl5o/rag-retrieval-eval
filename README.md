@@ -38,12 +38,24 @@ Runs locally on a MacBook (Apple Silicon, `device="mps"`). No discrete GPU neede
 ## Run
 
 ```bash
-python scripts/download_data.py     # once — VERIFY dataset source first
-python scripts/run_retrieval.py     # PRIMARY metrics, fully local, no Azure
-python scripts/run_ragas.py         # SECONDARY metrics, uses Azure credit
-python scripts/export_results.py    # -> figures (PDF) + tables (.tex)
+python -m scripts.download_data     # once — fetches MultiHop-RAG from the HF Hub
+python -m scripts.run_retrieval     # PRIMARY metrics, fully local, no Azure
+                                    #   P3 uses config rerank.model (bge-reranker-base)
+
+# Reranker-choice ablation (reuses the saved P2 candidates — no index rebuild):
+RERANK_MODEL="cross-encoder/ms-marco-MiniLM-L-6-v2" RERANK_OUT=p3_minilm \
+    python -m scripts.rerank_variant
+
+python -m scripts.run_ragas         # SECONDARY metrics, uses Azure credit
+python -m scripts.significance      # paired bootstrap CIs + Holm-Wilcoxon tests
+python -m scripts.export_results    # -> figures (PDF) + tables (.tex)
 pytest -q                           # metrics sanity checks
 ```
+
+> The two cross-encoders differ a lot on this benchmark: the strong
+> `bge-reranker-base` vs. a light single-hop `MiniLM-L-6`. P3 in the main tables
+> uses bge; MiniLM is reported as a sensitivity ablation (`*_p3_minilm`,
+> `tab_rerank_ablation.tex`).
 
 ## Results → thesis
 

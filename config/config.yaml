@@ -37,11 +37,18 @@ retrieval:
 
 rerank:
   # Cross-encoder, local. Re-scores the top `candidate_k` then truncates.
-  model: "cross-encoder/ms-marco-MiniLM-L-6-v2"
+  # Primary P3 reranker: a strong, task-appropriate model (the bge-reranker
+  # family is what the MultiHop-RAG authors used).
+  model: "BAAI/bge-reranker-base"
+  # Sensitivity ablation reported in the discussion: a much smaller cross-encoder
+  # trained only on single-hop MS-MARCO. It DEGRADES multi-hop retrieval here —
+  # evidence that reranking's value depends on the reranker matching the task.
+  ablation_model: "cross-encoder/ms-marco-MiniLM-L-6-v2"
   batch_size: 32
 
 ragas:
   # Secondary metrics. Stratified SAMPLE (balanced across question types),
   # not the full set — document the size + seed in the thesis.
-  sample_size: 160           # ~40 per non-null type
+  sample_size: 160           # ~53 per non-null type (null excluded; see CLAUDE.md)
+  context_k: 5               # top-k retrieved chunks fed to the generator + RAGAS
   metrics: [context_precision, context_recall, faithfulness, answer_relevancy]

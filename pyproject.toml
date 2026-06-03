@@ -24,8 +24,13 @@ dependencies = [
     "datasets>=2.19",               # MultiHop-RAG download from HF Hub
     "matplotlib>=3.8",              # figures
     "ragas>=0.2,<0.3",              # CHURN-PRONE: write code against the PINNED version's docs
-    "openai>=1.40",                 # Azure OpenAI client
-    "langchain-openai>=0.2",        # RAGAS <-> Azure wiring
+    "openai>=1.40,<2",              # Azure OpenAI client (kept <2 for ragas 0.2.x / langchain 0.3)
+    # ragas 0.2.15 imports langchain_community.chat_models.vertexai, which was
+    # REMOVED in langchain-community 0.4. Its own deps are unbounded, so without
+    # these caps the resolver pulls the langchain-1.x / openai-2.x era and ragas
+    # fails to import. Pin the whole langchain stack to the 0.3 era it targets.
+    "langchain-openai>=0.2,<0.4",   # RAGAS <-> Azure wiring
+    "langchain-community>=0.3,<0.4",
 ]
 
 [project.optional-dependencies]

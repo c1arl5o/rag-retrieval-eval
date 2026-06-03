@@ -29,24 +29,69 @@ def stratified_sample(queries, sample_size: int, qtypes: list[str], seed: int):
     return chosen
 
 
+# Maps the metric names in config.ragas['metrics'] to the ragas 0.2.15 metric
+# singletons. Verified against the pinned version's ragas.metrics exports.
+def _metric_registry() -> dict:
+    from ragas.metrics import (
+        answer_relevancy,
+        context_precision,
+        context_recall,
+        faithfulness,
+    )
+
+    return {
+        "context_precision": context_precision,   # needs user_input, contexts, reference
+        "context_recall": context_recall,         # needs user_input, contexts, reference
+        "faithfulness": faithfulness,             # needs user_input, response, contexts
+        "answer_relevancy": answer_relevancy,     # needs response, contexts + embeddings
+    }
+
+
 def run_ragas(samples: list[dict], metric_names: list[str]):
-    """`samples` rows: {question, answer, contexts: list[str], ground_truth}.
+    """Score retrieved-context + generated-answer rows with RAGAS.
 
-    Returns a per-row DataFrame. Pseudocode against ragas 0.2.x — VERIFY:
+    `samples` rows: {question, answer, contexts: list[str], ground_truth}.
+    Returns a per-row pandas DataFrame (one column per metric + the inputs).
 
-        from datasets import Dataset
-        from ragas import evaluate
-        from ragas.metrics import (context_precision, context_recall,
-                                    faithfulness, answer_relevancy)
-        from ragas.llms import LangchainLLMWrapper
-        from ragas.embeddings import LangchainEmbeddingsWrapper
-        from rag_eval.azure_llm import ragas_llm_and_embeddings
-
-        llm, emb = ragas_llm_and_embeddings()
-        ds = Dataset.from_list(samples)
-        result = evaluate(ds, metrics=[...selected...],
-                          llm=LangchainLLMWrapper(llm),
-                          embeddings=LangchainEmbeddingsWrapper(emb))
-        return result.to_pandas()
+    Wired to the PINNED ragas 0.2.15 API (verified imports/signature):
+      * native EvaluationDataset/SingleTurnSample column names
+        (user_input, retrieved_contexts, response, reference);
+      * Azure judge + embeddings injected via the Langchain*Wrapper objects;
+      * raise_exceptions=False so one bad row yields NaN rather than aborting
+        the whole (paid) run — caller reports the NaN count as a validity note.
     """
-    raise NotImplementedError("Wire to the pinned ragas version — see docstring.")
+    from ragas import EvaluationDataset, SingleTurnSample, evaluate
+    from ragas.embeddings import LangchainEmbeddingsWrapper
+    from ragas.llms import LangchainLLMWrapper
+    from ragas.run_config import RunConfig
+
+    from rag_eval.azure_llm import ragas_llm_and_embeddings
+
+    registry = _metric_registry()
+    unknown = [m for m in metric_names if m not in registry]
+    if unknown:
+        raise ValueError(f"Unknown ragas metric(s): {unknown}. Known: {list(registry)}")
+    selected = [registry[m] for m in metric_names]
+
+    dataset = EvaluationDataset(samples=[
+        SingleTurnSample(
+            user_input=r["question"],
+            retrieved_contexts=list(r["contexts"]),
+            response=r["answer"],
+            reference=r["ground_truth"],
+        )
+        for r in samples
+    ])
+
+    llm, emb = ragas_llm_and_embeddings()
+    result = evaluate(
+        dataset=dataset,
+        metrics=selected,
+        llm=LangchainLLMWrapper(llm),
+        embeddings=LangchainEmbeddingsWrapper(emb),
+        # Modest concurrency keeps us under Azure rate limits on a small budget.
+        run_config=RunConfig(max_workers=4, timeout=180),
+        raise_exceptions=False,
+        show_progress=True,
+    )
+    return result.to_pandas()
